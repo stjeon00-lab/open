@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<title>Slack 열기</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+         font: 15px/1.6 system-ui, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif;
+         background: Canvas; color: CanvasText; }
+  main { text-align: center; padding: 24px; max-width: 420px; }
+  p { margin: 0 0 14px; }
+  a, button { font: inherit; }
+  .row a { margin: 0 8px; }
+  button { padding: 8px 14px; border-radius: 8px; border: 1px solid GrayText; background: transparent; color: inherit; cursor: pointer; }
+  .dim { opacity: .65; font-size: 13px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <p id="msg">Slack 앱을 여는 중입니다…</p>
+  <p class="row" id="links" hidden><a id="app">Slack 앱에서 열기</a><a id="web" rel="noopener noreferrer">웹에서 열기</a></p>
+  <p id="first" hidden><button id="arm" type="button">다음부터 이 탭 자동으로 닫기</button></p>
+  <p class="dim" id="hint" hidden>처음 한 번: 브라우저가 묻는 창에서 「항상 허용」을 체크하고 여신 뒤, 위 단추를 눌러 주십시오.</p>
+</main>
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var KEY = "autoclose";
+  function getFlag() { try { return localStorage.getItem(KEY) === "1"; } catch (e) { return false; } }
+  function setFlag() { try { localStorage.setItem(KEY, "1"); } catch (e) {} }
+  function shut() { try { window.close(); } catch (e) {} }
+
+  // 주소의 # 뒤: <team>/<workspace>/<channel>/<ts>[/<thread_ts>] - 서버로 전송되지 않는다.
+  if (location.hash === "#reset") { try { localStorage.removeItem(KEY); } catch (e) {} $("msg").textContent = "자동 닫기를 껐습니다."; return; }
+  var p = location.hash.replace(/^#/, "").split("/");
+  var ok = (p.length === 4 || p.length === 5) &&
+    /^T[A-Z0-9]{6,14}$/.test(p[0]) && /^[a-z0-9][a-z0-9-]{0,40}$/.test(p[1]) &&
+    /^[CDG][A-Z0-9]{6,14}$/.test(p[2]) && /^\d{10}\.\d{6}$/.test(p[3]) &&
+    (p.length === 4 || /^\d{10}\.\d{6}$/.test(p[4]));
+  if (!ok) { $("msg").textContent = "주소가 올바르지 않습니다."; return; }
+
+  var app = "slack://channel?team=" + p[0] + "&id=" + p[2] + "&message=" + p[3] + (p[4] ? "&thread_ts=" + p[4] : "");
+  var web = "https://" + p[1] + ".slack.com/archives/" + p[2] + "/p" + p[3].replace(".", "") +
+    (p[4] ? "?thread_ts=" + p[4] + "&cid=" + p[2] : "");
+  $("app").href = app;
+  $("web").href = web;
+  $("links").hidden = false;
+
+  var auto = getFlag();
+  if (auto) {
+    // 앱 호출을 넘긴 뒤 1.5초에 닫는다. 닫히지 않는 브라우저에서는 안내 문구만 바꾼다.
+    setTimeout(shut, 1500);
+    setTimeout(function () { $("msg").textContent = "Slack 앱이 열렸으면 이 탭은 닫으셔도 됩니다."; }, 2200);
+  } else {
+    $("first").hidden = false;
+    $("hint").hidden = false;
+    $("arm").addEventListener("click", function () { setFlag(); shut(); $("msg").textContent = "설정했습니다. 이 탭은 닫으셔도 됩니다."; $("first").hidden = true; });
+    setTimeout(function () { $("msg").textContent = "Slack 앱이 열렸으면 아래 단추를 한 번 눌러 주십시오."; }, 1500);
+  }
+  location.href = app;
+})();
+</script>
+</body>
+</html>
